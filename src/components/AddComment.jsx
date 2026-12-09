@@ -1,19 +1,19 @@
-import { Component } from "react";
+import { useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
 import { COMMENTS_URL, authHeaders } from "../config";
 
-class AddComment extends Component {
-  state = {
-    comment: "",
-    rate: "1",
-    isSent: false,
-    error: "",
-  };
+const AddComment = ({ asin, onCommentAdded }) => {
+  /* STATE DEL FORM E DEI MESSAGGI */
+  const [comment, setComment] = useState("");
+  const [rate, setRate] = useState("1");
+  const [isSent, setIsSent] = useState(false);
+  const [error, setError] = useState("");
 
   /* CHIAMATA API POST */
-  sendComment = async (e) => {
+  const sendComment = async (e) => {
     e.preventDefault();
-    this.setState({ isSent: false, error: "" });
+    setIsSent(false);
+    setError("");
 
     try {
       const response = await fetch(COMMENTS_URL, {
@@ -23,65 +23,62 @@ class AddComment extends Component {
           ...authHeaders(),
         },
         body: JSON.stringify({
-          comment: this.state.comment,
-          rate: Number(this.state.rate),
-          elementId: this.props.asin,
+          comment: comment,
+          rate: Number(rate),
+          elementId: asin,
         }),
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
       /* SVUOTO IL FORM E AGGIORNO LA LISTA */
-      this.setState({ comment: "", rate: "1", isSent: true });
-      this.props.onCommentAdded();
-    } catch (error) {
-      this.setState({ error: `Invio non riuscito (${error.message})` });
+      setComment("");
+      setRate("1");
+      setIsSent(true);
+      onCommentAdded();
+    } catch (err) {
+      setError(`Invio non riuscito (${err.message})`);
     }
   };
 
-  render() {
-    return (
-      <Form onSubmit={this.sendComment} className="mb-3">
-        <Form.Group className="mb-3" controlId="commentText">
-          <Form.Label>Recensione</Form.Label>
-          <Form.Control
-            type="text"
-            placeholder="Inserisci qui il testo"
-            required
-            value={this.state.comment}
-            onChange={(e) => this.setState({ comment: e.target.value })}
-          />
-        </Form.Group>
+  return (
+    <Form onSubmit={sendComment} className="mb-3">
+      <Form.Group className="mb-3" controlId="commentText">
+        <Form.Label>Recensione</Form.Label>
+        <Form.Control
+          type="text"
+          placeholder="Inserisci qui il testo"
+          required
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      </Form.Group>
 
-        <Form.Group className="mb-3" controlId="commentRate">
-          <Form.Label>Valutazione</Form.Label>
-          <Form.Select
-            value={this.state.rate}
-            onChange={(e) => this.setState({ rate: e.target.value })}
-          >
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </Form.Select>
-        </Form.Group>
+      <Form.Group className="mb-3" controlId="commentRate">
+        <Form.Label>Valutazione</Form.Label>
+        <Form.Select value={rate} onChange={(e) => setRate(e.target.value)}>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </Form.Select>
+      </Form.Group>
 
-        <Button type="submit">Invia</Button>
+      <Button type="submit">Invia</Button>
 
-        {this.state.isSent && (
-          <Alert variant="success" className="mt-3 mb-0">
-            Recensione inviata!
-          </Alert>
-        )}
-        {this.state.error && (
-          <Alert variant="danger" className="mt-3 mb-0">
-            {this.state.error}
-          </Alert>
-        )}
-      </Form>
-    );
-  }
-}
+      {isSent && (
+        <Alert variant="success" className="mt-3 mb-0">
+          Recensione inviata!
+        </Alert>
+      )}
+      {error && (
+        <Alert variant="danger" className="mt-3 mb-0">
+          {error}
+        </Alert>
+      )}
+    </Form>
+  );
+};
 
 export default AddComment;

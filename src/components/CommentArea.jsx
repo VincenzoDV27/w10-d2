@@ -1,56 +1,46 @@
-import { Component } from "react";
-import { COMMENTS_URL, authHeaders } from "../config";
-import CommentList from "./CommentList";
-import AddComment from "./AddComment";
+import { useEffect, useState } from "react";
 import { Spinner } from "react-bootstrap";
+import { COMMENTS_URL, authHeaders } from "../config";
+import AddComment from "./AddComment";
+import CommentList from "./CommentList";
 
-class CommentArea extends Component {
-  state = {
-    comments: [],
-    error: "",
-    isLoading: true,
-  };
-
-  /* PARTE QUANDO IL COMPONENTE COMPARE */
-  componentDidMount() {
-    this.fetchComments();
-  }
-
-  /* PARTE DOPO OGNI AGGIORNAMENTO: SE CAMBIA L'ASIN RIFACCIO LA GET */
-  componentDidUpdate(prevProps) {
-    if (prevProps.asin !== this.props.asin) {
-      this.fetchComments();
-    }
-  }
+const CommentArea = ({ asin }) => {
+  /* STATE DELLE RECENSIONI */
+  const [comments, setComments] = useState([]);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   /* CHIAMATA API GET */
-  fetchComments = async () => {
+  const fetchComments = async () => {
     /* SE NON C'È UN LIBRO SELEZIONATO NON FACCIO LA CHIAMATA */
-    if (!this.props.asin) {
-      this.setState({ comments: [], error: "", isLoading: false });
+    if (!asin) {
+      setComments([]);
+      setError("");
+      setIsLoading(false);
       return;
     }
 
-    this.setState({ isLoading: true, error: "" });
+    setIsLoading(true);
+    setError("");
 
     try {
-      const response = await fetch(COMMENTS_URL + this.props.asin, {
+      const response = await fetch(COMMENTS_URL + asin, {
         headers: authHeaders(),
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const comments = await response.json();
-      this.setState({ comments });
-    } catch (error) {
-      this.setState({ error: `Caricamento non riuscito (${error.message})` });
+      const data = await response.json();
+      setComments(data);
+    } catch (err) {
+      setError(`Caricamento non riuscito (${err.message})`);
     } finally {
-      this.setState({ isLoading: false });
+      setIsLoading(false);
     }
   };
 
   /* CHIAMATA API DELETE */
-  deleteComment = async (id) => {
+  const deleteComment = async (id) => {
     try {
       const response = await fetch(COMMENTS_URL + id, {
         method: "DELETE",
@@ -60,50 +50,45 @@ class CommentArea extends Component {
         throw new Error(`HTTP ${response.status}`);
       }
       /* TOLGO DALLO STATE LA RECENSIONE ELIMINATA */
-      this.setState((prevState) => ({
-        comments: prevState.comments.filter((comment) => comment._id !== id),
-        error: "",
-      }));
-    } catch (error) {
-      this.setState({ error: `Eliminazione non riuscita (${error.message})` });
+      setComments((prevComments) =>
+        prevComments.filter((comment) => comment._id !== id),
+      );
+      setError("");
+    } catch (err) {
+      setError(`Eliminazione non riuscita (${err.message})`);
     }
   };
 
-  render() {
-    return (
-      <>
-        <h5 className="fw-bold">Recensioni</h5>
+  /* PARTE AL PRIMO RENDER E OGNI VOLTA CHE CAMBIA L'ASIN */
+  useEffect(() => {
+    fetchComments();
+  }, [asin]);
 
-        {!this.props.asin && (
-          <p className="text-secondary">
-            Seleziona un libro per vedere le recensioni
-          </p>
-        )}
+  return (
+    <>
+      <h5 className="fw-bold">Recensioni</h5>
 
-        {this.props.asin && (
-          <>
-            {/* FORM PER SCRIVERE UNA RECENSIONE */}
-            <AddComment
-              asin={this.props.asin}
-              onCommentAdded={this.fetchComments}
-            />
+      {!asin && (
+        <p className="text-secondary">
+          Seleziona un libro per vedere le recensioni
+        </p>
+      )}
 
-            {this.state.error && (
-              <p className="text-danger">{this.state.error}</p>
-            )}
-            {this.state.isLoading && <Spinner animation="border" />}
-            {!this.state.isLoading &&
-              !this.state.error &&
-              this.state.comments.length === 0 && <p>Nessuna recensione</p>}
-            <CommentList
-              comments={this.state.comments}
-              onDelete={this.deleteComment}
-            />
-          </>
-        )}
-      </>
-    );
-  }
-}
+      {asin && (
+        <>
+          {/* FORM PER SCRIVERE UNA RECENSIONE */}
+          <AddComment asin={asin} onCommentAdded={fetchComments} />
+
+          {error && <p className="text-danger">{error}</p>}
+          {isLoading && <Spinner animation="border" />}
+          {!isLoading && !error && comments.length === 0 && (
+            <p>Nessuna recensione</p>
+          )}
+          <CommentList comments={comments} onDelete={deleteComment} />
+        </>
+      )}
+    </>
+  );
+};
 
 export default CommentArea;
